@@ -2,11 +2,28 @@ import Foundation
 import AppKit
 import WebKit
 // Instalirana aplikacija koristi isti projekat i podatke kao lokalni pokretač.
+// Posle selidbe foldera stara putanja ne postoji: redom proba folder aplikacije, putanju koju je server poslednji upisao,
+// putanju iz izgradnje, a ako nijedna nema server.mjs, pita korisnika gde je folder i pamti izbor.
+let configDir=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/agent-desk")
+func hasServer(_ url:URL) -> Bool {FileManager.default.fileExists(atPath:url.appendingPathComponent("server.mjs").path)}
+func pathFrom(_ file:URL?) -> URL? {
+ guard let file,let value=try? String(contentsOf:file,encoding:.utf8) else{return nil}
+ let text=value.trimmingCharacters(in:.whitespacesAndNewlines)
+ return text.isEmpty ? nil : URL(fileURLWithPath:text,isDirectory:true)
+}
 let project:URL = {
- if let file=Bundle.main.url(forResource:"project-path",withExtension:"txt"),let value=try? String(contentsOf:file,encoding:.utf8),!value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
-  return URL(fileURLWithPath:value.trimmingCharacters(in:.whitespacesAndNewlines),isDirectory:true)
+ let candidates=[Bundle.main.bundleURL.deletingLastPathComponent(),pathFrom(configDir.appendingPathComponent("project-path.txt")),pathFrom(Bundle.main.url(forResource:"project-path",withExtension:"txt"))].compactMap{$0}
+ if let found=candidates.first(where:hasServer) {return found}
+ let panel=NSOpenPanel();panel.canChooseDirectories=true;panel.canChooseFiles=false;panel.allowsMultipleSelection=false
+ panel.message="Agent Desk folder je premešten. Izaberi folder u kome je server.mjs."
+ while panel.runModal() == .OK, let chosen=panel.url {
+  if hasServer(chosen) {
+   try? FileManager.default.createDirectory(at:configDir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+   try? (chosen.path+"\n").write(to:configDir.appendingPathComponent("project-path.txt"),atomically:true,encoding:.utf8)
+   return chosen
+  }
  }
- return Bundle.main.bundleURL.deletingLastPathComponent()
+ exit(1)
 }()
 let address=URL(string:"http://127.0.0.1:4317")!
 func execute(_ arguments:[String]) -> Int32 {
@@ -142,8 +159,12 @@ func startServer() async {
   guard let node=["/opt/homebrew/bin/node","/usr/local/bin/node"].first(where:{fm.isExecutableFile(atPath:$0)}) else { await MainActor.run {let alert=NSAlert();alert.messageText="Node nije pronađen.";alert.runModal();NSApplication.shared.terminate(nil)};return }
   let plist:[String:Any]=["Label":"local.agent-desk.server","ProgramArguments":[node,project.appendingPathComponent("server.mjs").path],"WorkingDirectory":project.path,"RunAtLoad":true,"KeepAlive":false,"EnvironmentVariables":["PATH":"/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:"+home.appendingPathComponent(".local/bin").path+":"+home.appendingPathComponent(".grok/bin").path],"StandardOutPath":data.appendingPathComponent("server.log").path,"StandardErrorPath":data.appendingPathComponent("server.log").path]
   let file=config.appendingPathComponent("server-launch.plist")
-  if let bytes=try? PropertyListSerialization.data(fromPropertyList:plist,format:.xml,options:0){try? bytes.write(to:file,options:.atomic);try? fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:file.path)}
   let domain="gui/\(getuid())"
+  // Ako je servis učitan sa starom putanjom (npr. posle selidbe foldera), kickstart bi pokrenuo nepostojeći server.mjs: prvo ga ukloni.
+  if let bytes=try? PropertyListSerialization.data(fromPropertyList:plist,format:.xml,options:0){
+   if (try? Data(contentsOf:file)) != bytes {_ = execute(["bootout",domain+"/local.agent-desk.server"])}
+   try? bytes.write(to:file,options:.atomic);try? fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:file.path)
+  }
   if execute(["bootstrap",domain,file.path]) != 0 {_ = execute(["kickstart",domain+"/local.agent-desk.server"])}
  }
  var ready=false

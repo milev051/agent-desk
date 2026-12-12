@@ -71,7 +71,7 @@ import { buildAccounting } from './accounting.mjs';
 import {createBatteryStatus} from './battery.mjs';
 import { createPush } from './push.mjs';
 import webpush from 'web-push';
-import { installWatchdog } from './watchdog.mjs';
+import { installWatchdog, recordProjectPath } from './watchdog.mjs';
 import {createProjectsIndex,chatDirs,projectsLine} from './projects-index.mjs';
 import {createThoughts,thoughtsPrompt,thoughtsContext,improvePrompt} from './thoughts.mjs';
 import {refreshDesktopProjects} from './desktop-projects.mjs';
@@ -1465,7 +1465,7 @@ return json(200,{ok:true});}
 server.listen(port, '127.0.0.1', () => {phone.start();livePreview.start();
   // Red čekanja prekinut restartom servera nastavlja sam; red pauziran zaustavljanjem ili greškom čeka korisnika.
   setTimeout(()=>{void resumeRestartChats({chats,isRunning:id=>running.has(id),send,changed:update,drainQueue,isShuttingDown:()=>shuttingDown}).then(()=>{for(const chat of chats){if(chat.networkResume?.status==='starting')chat.networkResume.status='waiting';drainQueue(chat);}startImageQueue();networkResume.schedule();}).catch(error=>console.error('Nastavak posle restarta:',error.message));},3000).unref();
-  limits.start();warmup.start();if(process.env.AGENT_DESK_DISABLE_LIMITS!=='1'){cliUpdates.start();appUpdates.start();}console.log(`Agent Desk: http://127.0.0.1:${port}`);if(process.platform==='darwin' && !process.env.AGENT_DESK_CONFIG){try{if(installWatchdog({configDir:path.dirname(phoneOriginFile)}))console.log('Čuvar instaliran.');}catch(e){console.error('Čuvar: '+e.message);}}});
+  limits.start();warmup.start();if(process.env.AGENT_DESK_DISABLE_LIMITS!=='1'){cliUpdates.start();appUpdates.start();}console.log(`Agent Desk: http://127.0.0.1:${port}`);if(process.platform==='darwin' && !process.env.AGENT_DESK_CONFIG){try{recordProjectPath({configDir:path.dirname(phoneOriginFile),root});if(installWatchdog({configDir:path.dirname(phoneOriginFile)}))console.log('Čuvar instaliran.');}catch(e){console.error('Čuvar: '+e.message);}}});
 function shutdown() {
  if(shuttingDown)return;shuttingDown=true;
  rememberRunningChats(chats,running);save();

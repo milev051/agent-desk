@@ -38,6 +38,14 @@ export function watchdogPlist({node,script,log}){
 `;
 }
 
+// Server pri pokretanju upisuje gde je projekat, da aplikacija u /Applications nađe folder i posle selidbe.
+export function recordProjectPath({configDir,root}){
+  const file=path.join(configDir,'project-path.txt');
+  if(fs.existsSync(file) && fs.readFileSync(file,'utf8').trim()===root)return false;
+  fs.mkdirSync(configDir,{recursive:true,mode:0o700});fs.writeFileSync(file,root+'\n');
+  return true;
+}
+
 // Poziva ga server pri pokretanju. Upisuje čuvara samo kad se plist promenio ili čuvar nije učitan.
 export function installWatchdog({configDir,home=os.homedir(),node=['/opt/homebrew/bin/node','/usr/local/bin/node'].find(file=>fs.existsSync(file)) || process.execPath}){
   const domain=`gui/${process.getuid()}`,file=path.join(home,'Library','LaunchAgents',watchdogLabel+'.plist');
