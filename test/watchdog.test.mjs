@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {decide, watchdogPlist} from '../watchdog.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {decide, watchdogPlist, recordProjectPath} from '../watchdog.mjs';
 
 const base={now:1000000,pid:10,loaded:true,responds:true,labels:['local.agent-desk.server','local.agent-desk.watchdog','application.local.agent-desk.launcher.1.2']};
 
@@ -31,4 +34,14 @@ test('plist čuvara pokreće skriptu iz projekta svakog minuta', () => {
   assert.match(plist,/<string>\/Users\/a\/Agent Desk\/watchdog\.mjs<\/string>/);
   assert.match(plist,/<key>StartInterval<\/key><integer>60<\/integer>/);
   assert.doesNotMatch(plist,/KeepAlive/);
+});
+
+test('server upisuje putanju projekta za pokretač i menja je posle selidbe', () => {
+  const configDir=fs.mkdtempSync(path.join(os.tmpdir(),'ad-path-'));
+  try{
+    assert.equal(recordProjectPath({configDir,root:'/Users/a/Desktop/Agent Desk'}),true);
+    assert.equal(recordProjectPath({configDir,root:'/Users/a/Desktop/Agent Desk'}),false);
+    assert.equal(recordProjectPath({configDir,root:'/Users/a/Desktop/Projects/Agent Desk'}),true);
+    assert.equal(fs.readFileSync(path.join(configDir,'project-path.txt'),'utf8'),'/Users/a/Desktop/Projects/Agent Desk\n');
+  }finally{fs.rmSync(configDir,{recursive:true,force:true});}
 });

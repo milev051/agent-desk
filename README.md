@@ -247,6 +247,8 @@ Linkovi do `/Users/...`, `/Volumes/...` i `file://...` u porukama postaju veze d
 
 `Agent Desk.app` koristi korisnički launchd servis `local.agent-desk.server`. Konfiguracija je u `~/.config/agent-desk/server-launch.plist`, dnevnik u `data/server.log`; nema automatskog gašenja pri zatvaranju taba. Servis se ne registruje u folder za automatski start pri prijavi. Zaustavljanje: `launchctl kill SIGTERM gui/$(id -u)/local.agent-desk.server`; ponovno pokretanje kroz launcher.
 
+Selidba foldera: server pri pokretanju upisuje svoju putanju u `~/.config/agent-desk/project-path.txt`. Pokretač redom proba svoj folder, tu putanju i putanju iz izgradnje; ako nijedna nema `server.mjs`, pita gde je folder i pamti izbor. Kad se putanja promeni, pokretač prvo uklanja stari launchd servis (`bootout`), pa ga učitava sa novom putanjom. Pokretač u `/Applications` posle izmene u `launcher/main.swift` treba ponovo izgraditi: `launcher/build.sh --install`.
+
 Na ovom macOS-u Tailscale CLI iz pozadinskog servisa može vratiti poruku da GUI ne može da se pokrene. Potvrđeni privatni HTTPS origin zato je u `~/.config/agent-desk/phone-origin`, izvan Git-a. `AGENT_DESK_PHONE_ORIGIN` ima prednost. Računar i telefon i dalje moraju imati aktivan Tailscale i podešen Serve; link ne otvara javni pristup i ne menja proveru sesije, Host-a ili Origin-a. Posle promene Tailscale DNS naziva treba ažurirati sačuvanu adresu i restartovati servis.
 
 Ikonica potvrde foldera koristi jednostavan simbol Enter. Prečice za posebne foldere nisu prikazane.
